@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hidratação</title>
+<meta name="theme-color" content="#0b6fa4">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root{
+    --bg:#f2f8fc; --card:#ffffff; --ink:#0f2a3a; --muted:#5d7686;
+    --water:#1a8fd1; --water-dark:#0b6fa4; --water-light:#d6ecf8;
+    --ok:#1f9d6b; --line:#e2edf4; --danger:#c2453d;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#0c1820; --card:#13242f; --ink:#e6f1f7; --muted:#8fa8b6;
+      --water-light:#1b3a4e; --line:#1f3442; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  main{max-width:480px;margin:0 auto;padding:16px 16px 40px}
+  header{display:flex;align-items:center;justify-content:space-between;margin:4px 0 12px}
+  h1{font-size:1.25rem;margin:0}
+  .date{color:var(--muted);font-size:.9rem}
+  .icon-btn{background:none;border:none;font-size:1.4rem;cursor:pointer;color:var(--ink);padding:6px}
+  .card{background:var(--card);border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .hero{display:flex;flex-direction:column;align-items:center;text-align:center}
+  .ring{position:relative;width:210px;height:210px}
+  .ring svg{transform:rotate(-90deg)}
+  .ring .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .big{font-size:2.6rem;font-weight:700;line-height:1}
+  .sub{color:var(--muted);font-size:.95rem;margin-top:4px}
+  .bottles{display:flex;gap:8px;justify-content:center;margin:14px 0 4px;flex-wrap:wrap}
+  .bottle{width:22px;height:40px;border:2px solid var(--water);border-radius:6px 6px 8px 8px;position:relative;overflow:hidden}
+  .bottle::before{content:"";position:absolute;top:-6px;left:5px;width:8px;height:6px;border:2px solid var(--water);border-bottom:none;border-radius:2px}
+  .bottle.full{background:var(--water)}
+  .bottle.extra{border-color:var(--ok);background:var(--ok)}
+  .add{margin-top:14px;width:100%;padding:18px;border:none;border-radius:14px;background:var(--water);color:#fff;
+    font-size:1.15rem;font-weight:600;cursor:pointer;box-shadow:0 4px 12px rgba(26,143,209,.35)}
+  .add:active{transform:scale(.98);background:var(--water-dark)}
+  .pace{margin-top:12px;font-size:.92rem;padding:8px 12px;border-radius:10px;background:var(--water-light)}
+  .pace.ok{color:var(--ok)}
+  h2{font-size:1rem;margin:0 0 10px}
+  ul{list-style:none;margin:0;padding:0}
+  li{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+  li:last-child{border-bottom:none}
+  .del{background:none;border:none;color:var(--danger);cursor:pointer;font-size:.9rem}
+  .empty{color:var(--muted);font-size:.9rem}
+  .week{display:flex;align-items:flex-end;gap:8px;height:130px;padding-top:10px}
+  .day{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+  .bar{width:100%;max-width:34px;border-radius:6px 6px 2px 2px;background:var(--water);min-height:3px}
+  .bar.hit{background:var(--ok)}
+  .bar.zero{background:var(--line)}
+  .day small{color:var(--muted);font-size:.72rem}
+  .day b{font-size:.75rem}
+  .stats{display:flex;justify-content:space-around;margin-top:12px;text-align:center;font-size:.85rem;color:var(--muted)}
+  .stats b{display:block;font-size:1.1rem;color:var(--ink)}
+  .notif-banner{background:#fff4d6;color:#6b4d00;border-radius:12px;padding:12px;font-size:.9rem;margin-bottom:14px}
+  .notif-banner button{margin-top:8px}
+  @media (prefers-color-scheme: dark){ .notif-banner{background:#3a2f12;color:#f3dd9b} }
+  /* settings */
+  dialog{border:none;border-radius:18px;padding:0;width:min(440px,94vw);background:var(--card);color:var(--ink)}
+  dialog::backdrop{background:rgba(0,0,0,.45)}
+  .dlg{padding:20px}
+  label{display:block;font-size:.88rem;color:var(--muted);margin:12px 0 4px}
+  input,select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);font-size:1rem;background:var(--bg);color:var(--ink)}
+  .row{display:flex;gap:10px}.row>div{flex:1}
+  .btn{padding:10px 14px;border-radius:10px;border:1px solid var(--water);background:transparent;color:var(--water);font-size:.95rem;cursor:pointer}
+  .btn.primary{background:var(--water);color:#fff}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+  .hint{font-size:.8rem;color:var(--muted);margin-top:6px}
+  hr{border:none;border-top:1px solid var(--line);margin:18px 0}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;
+    border-radius:20px;font-size:.9rem;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
+  .toast.show{opacity:1}
+  .toast button{background:none;border:none;color:#7cc7f2;font-weight:600;margin-left:10px;pointer-events:auto;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>💧 Hidratação</h1>
+      <div class="date" id="today"></div>
+    </div>
+    <button class="icon-btn" id="openSettings" aria-label="Configurações">⚙️</button>
+  </header>
+
+  <div class="notif-banner" id="notifBanner" hidden>
+    Ative as notificações para receber os lembretes de beber água.
+    <br><button class="btn primary" id="enableNotif">Ativar notificações</button>
+  </div>
+
+  <section class="card hero">
+    <div class="ring">
+      <svg width="210" height="210" viewBox="0 0 210 210">
+        <circle cx="105" cy="105" r="92" fill="none" stroke="var(--water-light)" stroke-width="16"/>
+        <circle id="arc" cx="105" cy="105" r="92" fill="none" stroke="var(--water)" stroke-width="16" stroke-linecap="round"
+          stroke-dasharray="578" stroke-dashoffset="578" style="transition:stroke-dashoffset .5s"/>
+      </svg>
+      <div class="center">
+        <div class="big" id="liters">0 L</div>
+        <div class="sub" id="ofGoal">de 4,5 L</div>
+      </div>
+    </div>
+    <div class="bottles" id="bottles"></div>
+    <div class="sub" id="countText"></div>
+    <button class="add" id="addBtn">+ Terminei uma garrafa</button>
+    <div class="pace" id="pace"></div>
+  </section>
+
+  <section class="card">
+    <h2>Hoje</h2>
+    <ul id="log"></ul>
+  </section>
+
+  <section class="card">
+    <h2>Últimos 7 dias</h2>
+    <div class="week" id="week"></div>
+    <div class="stats">
+      <div><b id="avg">–</b>média/dia</div>
+      <div><b id="streak">0</b>dias seguidos na meta</div>
+      <div><b id="hits">0/7</b>dias na meta</div>
+    </div>
+  </section>
+</main>
+
+<dialog id="settings">
+  <form class="dlg" method="dialog" id="settingsForm">
+    <h2>Configurações</h2>
+    <div class="row">
+      <div><label for="bottleMl">Garrafa (ml)</label><input id="bottleMl" type="number" min="100" step="50"></div>
+      <div><label for="goalBottles">Meta (garrafas/dia)</label><input id="goalBottles" type="number" min="1" max="20"></div>
+    </div>
+    <hr>
+    <h2>Lembretes</h2>
+    <div class="row">
+      <div><label for="startH">Começar às</label><input id="startH" type="time"></div>
+      <div><label for="endH">Parar às</label><input id="endH" type="time"></div>
+    </div>
+    <label for="interval">Lembrar a cada</label>
+    <select id="interval">
+      <option value="auto">Automático (distribui a meta no dia)</option>
+      <option value="30">30 min</option><option value="45">45 min</option>
+      <option value="60">1 hora</option><option value="90">1h30</option>
+      <option value="120">2 horas</option><option value="150">2h30</option>
+      <option value="180">3 horas</option>
+    </select>
+    <div class="hint" id="intervalHint"></div>
+    <label><input type="checkbox" id="remindersOn" style="width:auto"> Lembretes ligados</label>
+    <div class="actions">
+      <button type="button" class="btn" id="testNotif">Testar notificação</button>
+      <button type="button" class="btn" id="exportIcs">Lembretes para a agenda (.ics)</button>
+    </div>
+    <div class="hint">O arquivo .ics cria lembretes diários no Google Agenda nos mesmos horários — eles tocam mesmo com o app fechado.</div>
+    <hr>
+    <h2>Dados</h2>
+    <div class="actions">
+      <button type="button" class="btn" id="backup">Baixar backup</button>
+      <button type="button" class="btn" id="restoreBtn">Restaurar backup</button>
+      <input type="file" id="restoreFile" accept="application/json" hidden>
+    </div>
+    <div class="actions" style="justify-content:flex-end">
+      <button class="btn primary" value="save">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ====== CONFIGURAÇÃO DO SERVIDOR — preencha com os dados do seu Supabase ======
+const SUPABASE_URL  = 'https://devwkqmpyisfcmnkdwcq.supabase.co/rest/v1/';
+const SUPABASE_ANON = 'sb_publishable_YCUuWnAvHgPgDr3cMvHx6g_5imU2t9o';
+const VAPID_PUBLIC  = 'BK6pP_jg8PRBMYWE-bLdGxfsff2JGU6tw1gCTE_wQMjh5cCVljmh4q0YARrIv7ZZmWIxuNAdMJQKe1tD74DSYuY';
+// ==============================================================================
+const PUSH_ON = !SUPABASE_URL.includes('SEU-PROJETO');
+const KEY = 'hidratacao-v1';
+const DEFAULTS = { bottleMl:750, goal:6, start:'07:00', end:'22:00', interval:'auto', reminders:true };
+let state = load();
+let reminderTimer = null;
+
+function load(){
+  try{
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.settings) return { settings:{...DEFAULTS, ...s.settings}, entries:s.entries||[] };
+  }catch(e){}
+  return { settings:{...DEFAULTS}, entries:[] };
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+  syncToSW();
+}
+
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,'0');
+const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fmtL = ml => (ml/1000).toLocaleString('pt-BR',{maximumFractionDigits:2}) + ' L';
+const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const toMin = t => { const [h,m] = t.split(':').map(Number); return h*60+m; };
+function entriesOn(key){ return state.entries.filter(e => dayKey(new Date(e.t)) === key); }
+function mlOn(key){ return entriesOn(key).reduce((s,e)=>s+e.ml,0); }
+function intervalMin(){
+  const s = state.settings;
+  if (s.interval !== 'auto') return Number(s.interval);
+  const span = toMin(s.end) - toMin(s.start);
+  return Math.max(30, Math.round(span / s.goal / 15) * 15);
+}
+
+// ---------- render ----------
+function render(){
+  const s = state.settings, now = new Date(), key = dayKey(now);
+  const todays = entriesOn(key).sort((a,b)=>a.t-b.t);
+  const ml = todays.reduce((a,e)=>a+e.ml,0);
+  const goalMl = s.goal * s.bottleMl;
+  const count = todays.length;
+
+  $('today').textContent = now.toLocaleDateString('pt-BR',{weekday:'long', day:'numeric', month:'long'});
+  $('liters').textContent = fmtL(ml);
+  $('ofGoal').textContent = 'de ' + fmtL(goalMl);
+  $('arc').style.strokeDashoffset = 578 * (1 - Math.min(1, ml/goalMl));
+  $('arc').style.stroke = ml >= goalMl ? 'var(--ok)' : 'var(--water)';
+
+  const bottles = $('bottles'); bottles.innerHTML = '';
+  for (let i=0;i<Math.max(s.goal,count);i++){
+    const b = document.createElement('div');
+    b.className = 'bottle' + (i < count ? (i >= s.goal ? ' extra' : ' full') : '');
+    bottles.appendChild(b);
+  }
+  $('countText').textContent = `${count} de ${s.goal} garrafas`;
+
+  // ritmo
+  const pace = $('pace'); pace.className = 'pace';
+  const nowMin = now.getHours()*60 + now.getMinutes();
+  const st = toMin(s.start), en = toMin(s.end);
+  if (count >= s.goal){ pace.textContent = '🎉 Meta do dia batida!'; pace.classList.add('ok'); }
+  else if (nowMin < st){ pace.textContent = `Os lembretes começam às ${s.start}.`; }
+  else {
+    const frac = Math.min(1, (nowMin - st) / (en - st));
+    const expected = Math.floor(frac * s.goal);
+    const diff = count - expected;
+    if (diff >= 0){ pace.textContent = '✅ No ritmo certo para bater a meta.'; pace.classList.add('ok'); }
+    else pace.textContent = `Para estar no ritmo, você já deveria ter ${expected} garrafa${expected>1?'s':''} — faltam ${-diff}.`;
+  }
+
+  // log
+  const log = $('log'); log.innerHTML = '';
+  if (!todays.length) log.innerHTML = '<li class="empty">Nenhuma garrafa registrada hoje ainda.</li>';
+  todays.slice().reverse().forEach((e,i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span>${hm(new Date(e.t))} · ${e.ml} ml</span>`;
+    const del = document.createElement('button');
+    del.className='del'; del.textContent='Apagar';
+    del.onclick = () => { if (confirmDel()) { state.entries = state.entries.filter(x => x !== e); save(); render(); } };
+    li.appendChild(del); log.appendChild(li);
+  });
+
+  // semana
+  const week = $('week'); week.innerHTML = '';
+  let total=0, hits=0;
+  for (let i=6;i>=0;i--){
+    const d = new Date(now); d.setDate(d.getDate()-i);
+    const k = dayKey(d), m = mlOn(k);
+    total += m; if (m >= goalMl) hits++;
+    const h = Math.min(100, m/goalMl*100);
+    week.insertAdjacentHTML('beforeend', `<div class="day"><b>${m? (m/1000).toLocaleString('pt-BR',{maximumFractionDigits:1}) : ''}</b>
+      <div class="bar ${m>=goalMl?'hit':''} ${m?'':'zero'}" style="height:${Math.max(2,h)}%"></div>
+      <small>${i===0?'hoje':d.toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','')}</small></div>`);
+  }
+  $('avg').textContent = fmtL(total/7);
+  $('hits').textContent = `${hits}/7`;
+  let streak=0;
+  for (let i= (ml>=goalMl?0:1); i<365; i++){
+    const d = new Date(now); d.setDate(d.getDate()-i);
+    if (mlOn(dayKey(d)) >= goalMl) streak++; else break;
+  }
+  $('streak').textContent = streak;
+
+  $('notifBanner').hidden = !('Notification' in window) || Notification.permission === 'granted' || !s.reminders;
+}
+function confirmDel(){ return confirm('Apagar este registro?'); }
+
+// ---------- ações ----------
+let lastAdded = null;
+$('addBtn').onclick = () => {
+  const e = { t: Date.now(), ml: state.settings.bottleMl };
+  state.entries.push(e); lastAdded = e; save(); render();
+  scheduleReminder();
+  if (navigator.vibrate) navigator.vibrate(30);
+  toast(`+${e.ml} ml registrados`, true);
+};
+function toast(msg, undo){
+  const t = $('toast');
+  t.innerHTML = msg + (undo ? '<button id="undoBtn">Desfazer</button>' : '');
+  t.classList.add('show');
+  if (undo) $('undoBtn').onclick = () => {
+    state.entries = state.entries.filter(x => x !== lastAdded); save(); render(); scheduleReminder();
+    t.classList.remove('show');
+  };
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('show'), 4000);
+}
+
+// ---------- notificações ----------
+let swReg = null;
+if ('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').then(async r => {
+    swReg = await navigator.serviceWorker.ready;
+    await ensurePush(); syncToSW(); registerPeriodic(); scheduleReminder();
+  });
+}
+async function registerPeriodic(){
+  try{
+    if (swReg && 'periodicSync' in swReg){
+      const st = await navigator.permissions.query({name:'periodic-background-sync'});
+      if (st.state === 'granted') await swReg.periodicSync.register('lembrete-agua', {minInterval: 30*60*1000});
+    }
+  }catch(e){}
+}
+function syncToSW(){
+  if (swReg && swReg.active) swReg.active.postMessage({type:'state', state, intervalMin: intervalMin()});
+  syncServer();
+}
+
+// ---------- lembretes pelo servidor (funcionam com o app fechado) ----------
+let pushSub = null, syncTimer = null;
+function b64ToBytes(b64){
+  const s = (b64 + '='.repeat((4 - b64.length % 4) % 4)).replace(/-/g,'+').replace(/_/g,'/');
+  return Uint8Array.from(atob(s), c => c.charCodeAt(0));
+}
+async function ensurePush(){
+  if (!PUSH_ON || !swReg || !('PushManager' in window) || Notification.permission !== 'granted') return null;
+  try{
+    pushSub = await swReg.pushManager.getSubscription() ||
+      await swReg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey: b64ToBytes(VAPID_PUBLIC) });
+  }catch(e){ console.warn('push', e); pushSub = null; }
+  return pushSub;
+}
+function syncServer(){
+  if (!PUSH_ON) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(async () => {
+    const sub = pushSub || await ensurePush();
+    if (!sub) return;
+    const now = new Date(), todays = entriesOn(dayKey(now));
+    const last = todays.length ? new Date(Math.max(...todays.map(e=>e.t))).toISOString() : null;
+    try{
+      await fetch(`${SUPABASE_URL}/functions/v1/agua`, {
+        method:'POST',
+        headers:{ 'Content-Type':'application/json', 'Authorization':`Bearer ${SUPABASE_ANON}`, 'apikey':SUPABASE_ANON },
+        body: JSON.stringify({ action:'salvar', subscription: sub.toJSON(),
+          settings: { ...state.settings, intervalMin: intervalMin() },
+          tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          dia: dayKey(now), garrafas_hoje: todays.length, ultima_garrafa: last })
+      });
+    }catch(e){ console.warn('sync', e); }
+  }, 800);
+}
+async function notify(title, body){
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const opts = { body, icon:'icon-192.png', badge:'icon-192.png', tag:'agua', renotify:true, vibrate:[200,100,200] };
+  if (swReg) swReg.showNotification(title, opts); else new Notification(title, opts);
+}
+function reminderText(){
+  const s = state.settings, count = entriesOn(dayKey(new Date())).length;
+  const left = Math.max(0, s.goal - count);
+  return `Hora de beber água! Você está em ${count} de ${s.goal} garrafas` + (left ? ` — faltam ${left}.` : '.');
+}
+function scheduleReminder(){
+  clearTimeout(reminderTimer);
+  const s = state.settings;
+  if (!s.reminders || pushSub) return; // com o servidor ativo, ele cuida dos lembretes
+  const now = new Date(), todays = entriesOn(dayKey(now));
+  if (todays.length >= s.goal) return;
+  const last = todays.length ? Math.max(...todays.map(e=>e.t)) : null;
+  const startToday = new Date(now); startToday.setHours(...s.start.split(':').map(Number),0,0);
+  const endToday = new Date(now); endToday.setHours(...s.end.split(':').map(Number),0,0);
+  let next = new Date((last ?? startToday.getTime()) + intervalMin()*60000);
+  if (next < startToday) next = new Date(startToday.getTime() + intervalMin()*60000);
+  if (next > endToday) return;
+  const wait = Math.max(5000, next - now);
+  reminderTimer = setTimeout(() => {
+    notify('💧 Beba água', reminderText());
+    // repete no mesmo intervalo até registrar a próxima garrafa
+    scheduleRepeat();
+  }, wait);
+}
+function scheduleRepeat(){
+  clearTimeout(reminderTimer);
+  const s = state.settings, now = new Date();
+  const endToday = new Date(now); endToday.setHours(...s.end.split(':').map(Number),0,0);
+  const next = new Date(now.getTime() + intervalMin()*60000);
+  if (next > endToday || entriesOn(dayKey(now)).length >= s.goal) return;
+  reminderTimer = setTimeout(() => { notify('💧 Beba água', reminderText()); scheduleRepeat(); }, next - now);
+}
+
+$('enableNotif').onclick = async () => {
+  const p = await Notification.requestPermission();
+  if (p === 'granted'){
+    notify('💧 Notificações ativadas', 'Vou te lembrar de beber água ao longo do dia.');
+    await ensurePush(); syncServer(); registerPeriodic(); scheduleReminder();
+  }
+  render();
+};
+$('testNotif').onclick = async () => {
+  if (Notification.permission !== 'granted') await Notification.requestPermission();
+  notify('💧 Teste', reminderText());
+};
+
+// ---------- .ics para agenda ----------
+$('exportIcs').onclick = () => {
+  const s = state.settings, iv = intervalMin();
+  const st = toMin(s.start), en = toMin(s.end);
+  const d = new Date(), y = d.getFullYear(), mo = pad(d.getMonth()+1), da = pad(d.getDate());
+  const stamp = new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
+  let ev = '';
+  for (let m = st + iv, i=0; m <= en; m += iv, i++){
+    const h = pad(Math.floor(m/60)), mi = pad(m%60);
+    ev += ['BEGIN:VEVENT', `UID:agua-${h}${mi}@hidratacao`, `DTSTAMP:${stamp}`,
+      `DTSTART:${y}${mo}${da}T${h}${mi}00`, `DTEND:${y}${mo}${da}T${h}${mi}00`,
+      'RRULE:FREQ=DAILY', 'SUMMARY:💧 Beber água', 'TRANSP:TRANSPARENT',
+      'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Hora de beber água','TRIGGER:PT0M','END:VALARM','END:VEVENT'].join('\r\n') + '\r\n';
+  }
+  const ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Hidratacao//PT-BR\r\nCALSCALE:GREGORIAN\r\n' + ev + 'END:VCALENDAR\r\n';
+  download('lembretes-agua.ics', ics, 'text/calendar');
+};
+
+// ---------- backup ----------
+function download(name, content, type){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content],{type}));
+  a.download = name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+}
+$('backup').onclick = () => download(`hidratacao-backup-${dayKey(new Date())}.json`, JSON.stringify(state), 'application/json');
+$('restoreBtn').onclick = () => $('restoreFile').click();
+$('restoreFile').onchange = async ev => {
+  try{
+    const data = JSON.parse(await ev.target.files[0].text());
+    if (!Array.isArray(data.entries)) throw 0;
+    state = { settings:{...DEFAULTS, ...data.settings}, entries:data.entries };
+    save(); render(); scheduleReminder(); toast('Backup restaurado');
+  }catch(e){ alert('Arquivo de backup inválido.'); }
+};
+
+// ---------- configurações ----------
+function intervalHintText(){
+  const iv = intervalMin();
+  $('intervalHint').textContent = `Lembrete a cada ${Math.floor(iv/60)}h${pad(iv%60)} desde a última garrafa registrada.`;
+}
+$('openSettings').onclick = () => {
+  const s = state.settings;
+  $('bottleMl').value = s.bottleMl; $('goalBottles').value = s.goal;
+  $('startH').value = s.start; $('endH').value = s.end;
+  $('interval').value = s.interval; $('remindersOn').checked = s.reminders;
+  intervalHintText();
+  $('settings').showModal();
+};
+['interval','startH','endH','goalBottles'].forEach(id => $(id).addEventListener('change', () => {
+  const tmp = {...state.settings};
+  state.settings = {...tmp, interval:$('interval').value, start:$('startH').value||tmp.start,
+    end:$('endH').value||tmp.end, goal:Number($('goalBottles').value)||tmp.goal};
+  intervalHintText(); state.settings = tmp;
+}));
+$('settingsForm').addEventListener('submit', () => {
+  const s = state.settings;
+  state.settings = { ...s,
+    bottleMl: Number($('bottleMl').value) || s.bottleMl,
+    goal: Number($('goalBottles').value) || s.goal,
+    start: $('startH').value || s.start, end: $('endH').value || s.end,
+    interval: $('interval').value, reminders: $('remindersOn').checked };
+  save(); render(); scheduleReminder();
+});
+
+// ---------- ciclo ----------
+document.addEventListener('visibilitychange', () => { if (!document.hidden){ render(); } });
+setInterval(render, 60000);
+render(); scheduleReminder();
+</script>
+</body>
+</html>
