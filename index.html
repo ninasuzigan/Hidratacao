@@ -8,21 +8,23 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root{
     --bg:#f2f8fc; --card:#ffffff; --ink:#0f2a3a; --muted:#5d7686;
     --water:#1a8fd1; --water-dark:#0b6fa4; --water-light:#d6ecf8;
-    --ok:#1f9d6b; --line:#e2edf4; --danger:#c2453d;
+    --ok:#1f9d6b; --line:#e2edf4; --danger:#c2453d; --fire:#ff7a1a;
   }
   @media (prefers-color-scheme: dark){
     :root{ --bg:#0c1820; --card:#13242f; --ink:#e6f1f7; --muted:#8fa8b6;
       --water-light:#1b3a4e; --line:#1f3442; }
   }
   *{box-sizing:border-box}
+  [hidden]{display:none !important}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);
     padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
   main{max-width:480px;margin:0 auto;padding:16px 16px 40px}
-  header{display:flex;align-items:center;justify-content:space-between;margin:4px 0 12px}
+  header{display:flex;align-items:center;justify-content:space-between;margin:4px 0 12px;gap:8px}
   h1{font-size:1.25rem;margin:0}
   .date{color:var(--muted);font-size:.9rem}
   .icon-btn{background:none;border:none;font-size:1.4rem;cursor:pointer;color:var(--ink);padding:6px}
@@ -56,31 +58,95 @@
   .bar.zero{background:var(--line)}
   .day small{color:var(--muted);font-size:.72rem}
   .day b{font-size:.75rem}
-  .stats{display:flex;justify-content:space-around;margin-top:12px;text-align:center;font-size:.85rem;color:var(--muted)}
+  .stats{display:flex;justify-content:space-around;margin-top:12px;text-align:center;font-size:.85rem;color:var(--muted);gap:6px}
+  .stats>div{flex:1}
   .stats b{display:block;font-size:1.1rem;color:var(--ink)}
+  .fire{font-size:1.35rem !important;color:var(--fire) !important}
+  .fire .flame{display:inline-block}
+  .fire.pending .flame{filter:grayscale(1);opacity:.55}
+  .fire.alive .flame{animation:pulse 1.6s ease-in-out infinite}
+  @keyframes pulse{50%{transform:scale(1.15)}}
+  .link-btn{display:block;width:100%;margin-top:14px;padding:11px;border-radius:12px;border:1px solid var(--water);
+    background:transparent;color:var(--water);font-size:.95rem;font-weight:600;cursor:pointer}
   .notif-banner{background:#fff4d6;color:#6b4d00;border-radius:12px;padding:12px;font-size:.9rem;margin-bottom:14px}
   .notif-banner button{margin-top:8px}
+  .sync{font-size:.78rem;color:var(--muted);text-align:center;margin-top:-6px;margin-bottom:10px}
   @media (prefers-color-scheme: dark){ .notif-banner{background:#3a2f12;color:#f3dd9b} }
-  /* settings */
+  /* login */
+  .auth{min-height:85vh;display:flex;flex-direction:column;justify-content:center}
+  .auth .logo{font-size:3rem;text-align:center}
+  .auth h1{text-align:center;font-size:1.6rem;margin-bottom:4px}
+  .auth p.lead{text-align:center;color:var(--muted);margin:0 0 20px}
+  .msg{font-size:.88rem;margin-top:10px;padding:10px;border-radius:10px;background:var(--water-light)}
+  .msg.err{background:#fde3e1;color:#8a2620}
+  .switch{text-align:center;margin-top:14px;font-size:.9rem;color:var(--muted)}
+  .switch button{background:none;border:none;color:var(--water);font-weight:600;cursor:pointer;font-size:.9rem}
+  /* histórico */
+  .hist-head{display:flex;align-items:center;gap:8px;margin:4px 0 12px}
+  .month-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .month-nav button{background:var(--water-light);border:none;border-radius:10px;width:38px;height:38px;font-size:1.1rem;cursor:pointer;color:var(--ink)}
+  .month-nav button:disabled{opacity:.3;cursor:default}
+  .month-nav b{font-size:1.05rem}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center}
+  .cal .wd{font-size:.72rem;color:var(--muted);padding-bottom:2px}
+  .cell{aspect-ratio:1;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-size:.85rem;cursor:pointer;border:2px solid transparent;position:relative;background:var(--line)}
+  .cell small{font-size:.6rem;opacity:.85}
+  .cell.future{background:transparent;color:var(--muted);cursor:default}
+  .cell.blank{background:transparent;cursor:default}
+  .cell.hit{background:var(--ok);color:#fff}
+  .cell.sel{border-color:var(--ink)}
+  .cell.today{outline:2px dashed var(--water);outline-offset:1px}
+  .legend{display:flex;gap:12px;justify-content:center;font-size:.75rem;color:var(--muted);margin-top:10px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:middle}
+  /* diálogos */
   dialog{border:none;border-radius:18px;padding:0;width:min(440px,94vw);background:var(--card);color:var(--ink)}
   dialog::backdrop{background:rgba(0,0,0,.45)}
   .dlg{padding:20px}
   label{display:block;font-size:.88rem;color:var(--muted);margin:12px 0 4px}
-  input,select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);font-size:1rem;background:var(--bg);color:var(--ink)}
+  input,select{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);font-size:1rem;background:var(--bg);color:var(--ink)}
   .row{display:flex;gap:10px}.row>div{flex:1}
   .btn{padding:10px 14px;border-radius:10px;border:1px solid var(--water);background:transparent;color:var(--water);font-size:.95rem;cursor:pointer}
   .btn.primary{background:var(--water);color:#fff}
+  .btn.wide{width:100%;padding:13px;font-size:1rem;font-weight:600;margin-top:16px}
+  .btn.danger{border-color:var(--danger);color:var(--danger)}
   .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
   .hint{font-size:.8rem;color:var(--muted);margin-top:6px}
   hr{border:none;border-top:1px solid var(--line);margin:18px 0}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;
-    border-radius:20px;font-size:.9rem;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
+    border-radius:20px;font-size:.9rem;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9;white-space:nowrap}
   .toast.show{opacity:1}
   .toast button{background:none;border:none;color:#7cc7f2;font-weight:600;margin-left:10px;pointer-events:auto;cursor:pointer}
 </style>
 </head>
 <body>
-<main>
+
+<!-- ============ LOGIN ============ -->
+<main id="authView" hidden>
+  <div class="auth">
+    <div class="logo">💧</div>
+    <h1>Hidratação</h1>
+    <p class="lead" id="authLead">Entre para ver seu controle de água</p>
+    <div class="card">
+      <form id="authForm">
+        <label for="email">E-mail</label>
+        <input id="email" type="email" autocomplete="email" required>
+        <div id="passWrap">
+          <label for="pass">Senha</label>
+          <input id="pass" type="password" autocomplete="current-password" minlength="6" required>
+        </div>
+        <button class="btn primary wide" id="authSubmit">Entrar</button>
+        <div class="msg" id="authMsg" hidden></div>
+      </form>
+      <div class="switch" id="switchSignup">Não tem conta? <button type="button" data-mode="signup">Criar conta</button></div>
+      <div class="switch" id="switchLogin" hidden>Já tem conta? <button type="button" data-mode="login">Entrar</button></div>
+      <div class="switch" id="switchForgot"><button type="button" data-mode="forgot">Esqueci minha senha</button></div>
+    </div>
+  </div>
+</main>
+
+<!-- ============ PRINCIPAL ============ -->
+<main id="appView" hidden>
   <header>
     <div>
       <h1>💧 Hidratação</h1>
@@ -111,6 +177,7 @@
     <button class="add" id="addBtn">+ Terminei uma garrafa</button>
     <div class="pace" id="pace"></div>
   </section>
+  <div class="sync" id="syncInfo"></div>
 
   <section class="card">
     <h2>Hoje</h2>
@@ -122,12 +189,59 @@
     <div class="week" id="week"></div>
     <div class="stats">
       <div><b id="avg">–</b>média/dia</div>
-      <div><b id="streak">0</b>dias seguidos na meta</div>
+      <div><b id="streak" class="fire"><span class="flame">🔥</span> 0</b>dias seguidos na meta</div>
       <div><b id="hits">0/7</b>dias na meta</div>
+    </div>
+    <div class="hint" id="streakHint" style="text-align:center;margin-top:10px"></div>
+    <button class="link-btn" id="openHistory">📅 Ver histórico completo</button>
+  </section>
+</main>
+
+<!-- ============ HISTÓRICO ============ -->
+<main id="historyView" hidden>
+  <div class="hist-head">
+    <button class="icon-btn" id="closeHistory" aria-label="Voltar">←</button>
+    <h1>Histórico</h1>
+  </div>
+
+  <section class="card">
+    <div class="month-nav">
+      <button id="prevMonth" aria-label="Mês anterior">‹</button>
+      <b id="monthLabel"></b>
+      <button id="nextMonth" aria-label="Próximo mês">›</button>
+    </div>
+    <div class="cal" id="cal"></div>
+    <div class="legend">
+      <span><i style="background:var(--ok)"></i>meta batida</span>
+      <span><i style="background:var(--water)"></i>parcial</span>
+      <span><i style="background:var(--line)"></i>sem registro</span>
+    </div>
+    <div class="stats">
+      <div><b id="mTotal">–</b>total no mês</div>
+      <div><b id="mAvg">–</b>média/dia</div>
+      <div><b id="mHits">–</b>dias na meta</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 id="dayTitle">Selecione um dia</h2>
+    <ul id="dayLog"></ul>
+  </section>
+
+  <section class="card">
+    <h2>Desde o início</h2>
+    <div class="stats">
+      <div><b id="aTotal">–</b>total bebido</div>
+      <div><b id="aDays">–</b>dias com registro</div>
+    </div>
+    <div class="stats">
+      <div><b id="aStreak" class="fire">–</b>sequência atual</div>
+      <div><b id="aBest" class="fire">–</b>melhor sequência</div>
     </div>
   </section>
 </main>
 
+<!-- ============ CONFIGURAÇÕES ============ -->
 <dialog id="settings">
   <form class="dlg" method="dialog" id="settingsForm">
     <h2>Configurações</h2>
@@ -153,15 +267,13 @@
     <label><input type="checkbox" id="remindersOn" style="width:auto"> Lembretes ligados</label>
     <div class="actions">
       <button type="button" class="btn" id="testNotif">Testar notificação</button>
-      <button type="button" class="btn" id="exportIcs">Lembretes para a agenda (.ics)</button>
     </div>
-    <div class="hint">O arquivo .ics cria lembretes diários no Google Agenda nos mesmos horários — eles tocam mesmo com o app fechado.</div>
     <hr>
-    <h2>Dados</h2>
+    <h2>Conta</h2>
+    <div class="hint" id="accountEmail"></div>
     <div class="actions">
-      <button type="button" class="btn" id="backup">Baixar backup</button>
-      <button type="button" class="btn" id="restoreBtn">Restaurar backup</button>
-      <input type="file" id="restoreFile" accept="application/json" hidden>
+      <button type="button" class="btn" id="exportCsv">Baixar histórico (planilha)</button>
+      <button type="button" class="btn danger" id="logout">Sair</button>
     </div>
     <div class="actions" style="justify-content:flex-end">
       <button class="btn primary" value="save">Salvar</button>
@@ -169,31 +281,32 @@
   </form>
 </dialog>
 
+<dialog id="newPassDlg">
+  <form class="dlg" id="newPassForm">
+    <h2>Criar nova senha</h2>
+    <label for="newPass">Nova senha (mínimo 6 caracteres)</label>
+    <input id="newPass" type="password" minlength="6" required autocomplete="new-password">
+    <button class="btn primary wide">Salvar senha</button>
+  </form>
+</dialog>
+
 <div class="toast" id="toast"></div>
 
 <script>
-// ====== CONFIGURAÇÃO DO SERVIDOR — preencha com os dados do seu Supabase ======
-const SUPABASE_URL  = 'https://devwkqmpyisfcmnkdwcq.supabase.co/rest/v1/';
-const SUPABASE_ANON = 'sb_publishable_YCUuWnAvHgPgDr3cMvHx6g_5imU2t9o';
-const VAPID_PUBLIC  = 'BK6pP_jg8PRBMYWE-bLdGxfsff2JGU6tw1gCTE_wQMjh5cCVljmh4q0YARrIv7ZZmWIxuNAdMJQKe1tD74DSYuY';
-// ==============================================================================
-const PUSH_ON = !SUPABASE_URL.includes('SEU-PROJETO');
-const KEY = 'hidratacao-v1';
-const DEFAULTS = { bottleMl:750, goal:6, start:'07:00', end:'22:00', interval:'auto', reminders:true };
-let state = load();
-let reminderTimer = null;
+// ====== CONFIGURAÇÃO — dados do projeto Supabase "Hidratação" ======
+const SUPABASE_URL = 'https://dmutxfsuzuivzwwkacqi.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_6p6prX6su1GuDOK94ve-QA_cAIuNeMz';
+const VAPID_PUBLIC = 'BGkictq4j39oQ9bj73YIefRkCps1bcA0iMP_Ur8h-v9KVzSyEs2EmQ_qFQR90XdVq0_aB3Y7F_wyv7koJ_9Ya2Q';
+// ===================================================================
 
-function load(){
-  try{
-    const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && s.settings) return { settings:{...DEFAULTS, ...s.settings}, entries:s.entries||[] };
-  }catch(e){}
-  return { settings:{...DEFAULTS}, entries:[] };
-}
-function save(){
-  try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
-  syncToSW();
-}
+const DEFAULTS = { bottleMl:750, goal:6, start:'07:00', end:'22:00', interval:'auto', reminders:true };
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const APP_URL = location.origin + location.pathname;
+
+let user = null;
+let settings = {...DEFAULTS};
+let entries = [];          // {id, t(ms), ml}
+let reminderTimer = null, swReg = null, pushSub = null;
 
 // ---------- helpers ----------
 const $ = id => document.getElementById(id);
@@ -202,28 +315,219 @@ const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate()
 const fmtL = ml => (ml/1000).toLocaleString('pt-BR',{maximumFractionDigits:2}) + ' L';
 const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const toMin = t => { const [h,m] = t.split(':').map(Number); return h*60+m; };
-function entriesOn(key){ return state.entries.filter(e => dayKey(new Date(e.t)) === key); }
-function mlOn(key){ return entriesOn(key).reduce((s,e)=>s+e.ml,0); }
+const goalMl = () => settings.goal * settings.bottleMl;
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() :
+  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c=='x'?r:(r&3|8)).toString(16)}));
+function show(view){ ['authView','appView','historyView'].forEach(v => $(v).hidden = v !== view); window.scrollTo(0,0); }
 function intervalMin(){
-  const s = state.settings;
-  if (s.interval !== 'auto') return Number(s.interval);
-  const span = toMin(s.end) - toMin(s.start);
-  return Math.max(30, Math.round(span / s.goal / 15) * 15);
+  if (settings.interval !== 'auto') return Number(settings.interval);
+  const span = toMin(settings.end) - toMin(settings.start);
+  return Math.max(30, Math.round(span / settings.goal / 15) * 15);
+}
+function dayTotals(){
+  const m = new Map();
+  for (const e of entries){ const k = dayKey(new Date(e.t)); m.set(k, (m.get(k)||0) + e.ml); }
+  return m;
+}
+function entriesOn(key){ return entries.filter(e => dayKey(new Date(e.t)) === key).sort((a,b)=>a.t-b.t); }
+function streaks(totals){
+  const g = goalMl(), now = new Date();
+  const hitToday = (totals.get(dayKey(now))||0) >= g;
+  let cur = 0;
+  for (let i = hitToday ? 0 : 1; i < 3650; i++){
+    const d = new Date(now); d.setDate(d.getDate()-i);
+    if ((totals.get(dayKey(d))||0) >= g) cur++; else break;
+  }
+  const days = [...totals.keys()].filter(k => totals.get(k) >= g).sort();
+  let best = 0, run = 0, prev = null;
+  for (const k of days){
+    const d = new Date(k+'T12:00');
+    run = (prev && (d - prev) / 864e5 < 1.5) ? run + 1 : 1;
+    best = Math.max(best, run); prev = d;
+  }
+  return { cur, best, hitToday };
+}
+function fireHTML(n){ return `<span class="flame">🔥</span> ${n}`; }
+function setFire(el, n, hitToday){
+  el.innerHTML = fireHTML(n);
+  el.classList.toggle('alive', hitToday && n > 0);
+  el.classList.toggle('pending', !hitToday);
 }
 
-// ---------- render ----------
+// ---------- fila offline ----------
+const qKey = () => 'agua-fila-' + user.id;
+const cKey = () => 'agua-cache-' + user.id;
+function getQ(){ try{ return JSON.parse(localStorage.getItem(qKey())) || {add:[],del:[]}; }catch(e){ return {add:[],del:[]}; } }
+function setQ(q){ try{ localStorage.setItem(qKey(), JSON.stringify(q)); }catch(e){} }
+function saveCache(){ try{ localStorage.setItem(cKey(), JSON.stringify({settings, entries})); }catch(e){} }
+let flushing = false;
+async function flush(){
+  if (!user || flushing) return;
+  flushing = true;
+  const q = getQ();
+  try{
+    if (q.add.length){
+      const rows = q.add.map(e => ({ id:e.id, user_id:user.id, t:new Date(e.t).toISOString(), ml:e.ml }));
+      const { error } = await sb.from('agua_registros').upsert(rows);
+      if (error) throw error;
+      const sent = new Set(rows.map(r=>r.id));
+      const q2 = getQ(); q2.add = q2.add.filter(e => !sent.has(e.id)); setQ(q2);
+    }
+    const q3 = getQ();
+    if (q3.del.length){
+      const ids = [...q3.del];
+      const { error } = await sb.from('agua_registros').delete().in('id', ids);
+      if (error) throw error;
+      const q4 = getQ(); q4.del = q4.del.filter(id => !ids.includes(id)); setQ(q4);
+    }
+    setSync('');
+  }catch(e){
+    console.warn('sync', e);
+    setSync('⏳ Sem conexão — os registros serão enviados quando a internet voltar.');
+  }
+  flushing = false;
+}
+function setSync(t){ $('syncInfo').textContent = t; }
+window.addEventListener('online', flush);
+
+// ---------- carregar dados ----------
+async function fetchAllEntries(){
+  const all = [];
+  for (let from = 0; ; from += 1000){
+    const { data, error } = await sb.from('agua_registros').select('id,t,ml').order('t').range(from, from + 999);
+    if (error) throw error;
+    all.push(...data);
+    if (data.length < 1000) break;
+  }
+  return all.map(r => ({ id:r.id, t:Date.parse(r.t), ml:r.ml }));
+}
+async function loadFromServer(){
+  try{
+    const { data: cfg, error } = await sb.from('agua_config').select('settings').eq('user_id', user.id).maybeSingle();
+    if (error) throw error;
+    if (cfg) settings = {...DEFAULTS, ...cfg.settings};
+    else { settings = {...DEFAULTS}; await saveSettingsServer(); }
+    const server = await fetchAllEntries();
+    // mantém o que ainda está na fila local
+    const q = getQ(), del = new Set(q.del), ids = new Set(server.map(e=>e.id));
+    entries = server.filter(e => !del.has(e.id)).concat(q.add.filter(e => !ids.has(e.id)));
+    saveCache(); render(); setSync('');
+  }catch(e){
+    console.warn('load', e);
+    setSync('⏳ Sem conexão — mostrando os dados salvos neste aparelho.');
+  }
+}
+async function saveSettingsServer(){
+  const { error } = await sb.from('agua_config').upsert({
+    user_id:user.id, settings:{...settings, intervalMin:intervalMin()},
+    tz:Intl.DateTimeFormat().resolvedOptions().timeZone, atualizado:new Date().toISOString() });
+  if (error) console.warn('config', error);
+}
+// registros da versão antiga (salvos só no aparelho)
+async function importLegacy(){
+  let old; try{ old = JSON.parse(localStorage.getItem('hidratacao-v1')); }catch(e){}
+  if (!old || !Array.isArray(old.entries) || !old.entries.length) return;
+  if (!confirm(`Encontrei ${old.entries.length} registro(s) salvos neste aparelho pela versão anterior do app. Enviar para a sua conta?`)) {
+    if (confirm('Apagar esses registros antigos do aparelho? (Cancelar = perguntar de novo depois)')) localStorage.removeItem('hidratacao-v1');
+    return;
+  }
+  const have = new Set(entries.map(e=>e.t));
+  const novos = old.entries.filter(e => !have.has(e.t)).map(e => ({ id:uid(), t:e.t, ml:e.ml }));
+  const q = getQ(); q.add.push(...novos); setQ(q);
+  entries.push(...novos); saveCache(); render();
+  await flush();
+  if (!getQ().add.length){ localStorage.removeItem('hidratacao-v1'); toast('Registros antigos enviados para a conta ✔'); }
+}
+
+// ---------- login ----------
+let authMode = 'login', authReady = false;
+function setAuthMode(m){
+  authMode = m;
+  $('authSubmit').textContent = {login:'Entrar', signup:'Criar conta', forgot:'Enviar link'}[m];
+  $('authLead').textContent = {login:'Entre para ver seu controle de água', signup:'Crie sua conta gratuita',
+    forgot:'Vamos enviar um link para você criar uma nova senha'}[m];
+  $('passWrap').hidden = m === 'forgot';
+  $('pass').required = m !== 'forgot';
+  $('pass').autocomplete = m === 'signup' ? 'new-password' : 'current-password';
+  $('switchSignup').hidden = m !== 'login';
+  $('switchLogin').hidden = m === 'login';
+  $('switchForgot').hidden = m !== 'login';
+  $('authMsg').hidden = true;
+}
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setAuthMode(b.dataset.mode));
+function authMsg(t, err){ const m = $('authMsg'); m.textContent = t; m.hidden = false; m.classList.toggle('err', !!err); }
+function traduz(e){
+  const s = (e && e.message) || String(e);
+  if (/Invalid login credentials/i.test(s)) return 'E-mail ou senha incorretos.';
+  if (/Email not confirmed/i.test(s)) return 'Confirme seu e-mail pelo link que enviamos antes de entrar.';
+  if (/already registered|already been registered/i.test(s)) return 'Este e-mail já tem conta. Use "Entrar".';
+  if (/Password should be at least/i.test(s)) return 'A senha precisa ter pelo menos 6 caracteres.';
+  if (/rate limit|security purposes/i.test(s)) return 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';
+  if (/fetch|network/i.test(s)) return 'Sem conexão com a internet.';
+  return s;
+}
+$('authForm').onsubmit = async ev => {
+  ev.preventDefault();
+  const email = $('email').value.trim(), password = $('pass').value;
+  $('authSubmit').disabled = true;
+  try{
+    if (authMode === 'login'){
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+    } else if (authMode === 'signup'){
+      const { data, error } = await sb.auth.signUp({ email, password, options:{ emailRedirectTo:APP_URL } });
+      if (error) throw error;
+      if (!data.session){ authMsg('Conta criada! Enviamos um link de confirmação para o seu e-mail. Clique nele e depois entre aqui.'); }
+    } else {
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo:APP_URL });
+      if (error) throw error;
+      authMsg('Se esse e-mail tiver conta, você vai receber um link para criar uma nova senha.');
+    }
+  }catch(e){ authMsg(traduz(e), true); }
+  $('authSubmit').disabled = false;
+};
+$('newPassForm').onsubmit = async ev => {
+  ev.preventDefault();
+  const { error } = await sb.auth.updateUser({ password: $('newPass').value });
+  if (error) alert(traduz(error)); else { $('newPassDlg').close(); toast('Senha alterada ✔'); }
+};
+
+sb.auth.onAuthStateChange((event, session) => {
+  if (event === 'PASSWORD_RECOVERY') setTimeout(() => $('newPassDlg').showModal(), 300);
+  const u = session ? session.user : null;
+  if (authReady && (u && u.id) === (user && user.id)) return;
+  authReady = true;
+  user = u;
+  if (user) setTimeout(enterApp, 0);
+  else { clearTimeout(reminderTimer); setAuthMode('login'); show('authView'); }
+});
+
+async function enterApp(){
+  // mostra na hora o que está salvo no aparelho, depois atualiza pelo servidor
+  try{ const c = JSON.parse(localStorage.getItem(cKey())); if (c){ settings = {...DEFAULTS, ...c.settings}; entries = c.entries || []; } }
+  catch(e){ settings = {...DEFAULTS}; entries = []; }
+  show('appView'); render();
+  await flush();
+  await loadFromServer();
+  await importLegacy();
+  await ensurePush();
+  scheduleReminder();
+}
+
+// ---------- tela principal ----------
 function render(){
-  const s = state.settings, now = new Date(), key = dayKey(now);
-  const todays = entriesOn(key).sort((a,b)=>a.t-b.t);
+  if (!user) return;
+  const s = settings, now = new Date(), key = dayKey(now);
+  const todays = entriesOn(key);
   const ml = todays.reduce((a,e)=>a+e.ml,0);
-  const goalMl = s.goal * s.bottleMl;
-  const count = todays.length;
+  const g = goalMl(), count = todays.length;
+  const totals = dayTotals();
 
   $('today').textContent = now.toLocaleDateString('pt-BR',{weekday:'long', day:'numeric', month:'long'});
   $('liters').textContent = fmtL(ml);
-  $('ofGoal').textContent = 'de ' + fmtL(goalMl);
-  $('arc').style.strokeDashoffset = 578 * (1 - Math.min(1, ml/goalMl));
-  $('arc').style.stroke = ml >= goalMl ? 'var(--ok)' : 'var(--water)';
+  $('ofGoal').textContent = 'de ' + fmtL(g);
+  $('arc').style.strokeDashoffset = 578 * (1 - Math.min(1, ml/g));
+  $('arc').style.stroke = ml >= g ? 'var(--ok)' : 'var(--water)';
 
   const bottles = $('bottles'); bottles.innerHTML = '';
   for (let i=0;i<Math.max(s.goal,count);i++){
@@ -233,131 +537,166 @@ function render(){
   }
   $('countText').textContent = `${count} de ${s.goal} garrafas`;
 
-  // ritmo
   const pace = $('pace'); pace.className = 'pace';
-  const nowMin = now.getHours()*60 + now.getMinutes();
-  const st = toMin(s.start), en = toMin(s.end);
+  const nowMin = now.getHours()*60 + now.getMinutes(), st = toMin(s.start), en = toMin(s.end);
   if (count >= s.goal){ pace.textContent = '🎉 Meta do dia batida!'; pace.classList.add('ok'); }
   else if (nowMin < st){ pace.textContent = `Os lembretes começam às ${s.start}.`; }
   else {
-    const frac = Math.min(1, (nowMin - st) / (en - st));
-    const expected = Math.floor(frac * s.goal);
-    const diff = count - expected;
-    if (diff >= 0){ pace.textContent = '✅ No ritmo certo para bater a meta.'; pace.classList.add('ok'); }
-    else pace.textContent = `Para estar no ritmo, você já deveria ter ${expected} garrafa${expected>1?'s':''} — faltam ${-diff}.`;
+    const expected = Math.floor(Math.min(1, (nowMin - st) / (en - st)) * s.goal);
+    if (count >= expected){ pace.textContent = '✅ No ritmo certo para bater a meta.'; pace.classList.add('ok'); }
+    else pace.textContent = `Para estar no ritmo, você já deveria ter ${expected} garrafa${expected>1?'s':''} — faltam ${expected-count}.`;
   }
 
-  // log
-  const log = $('log'); log.innerHTML = '';
-  if (!todays.length) log.innerHTML = '<li class="empty">Nenhuma garrafa registrada hoje ainda.</li>';
-  todays.slice().reverse().forEach((e,i) => {
-    const li = document.createElement('li');
-    li.innerHTML = `<span>${hm(new Date(e.t))} · ${e.ml} ml</span>`;
-    const del = document.createElement('button');
-    del.className='del'; del.textContent='Apagar';
-    del.onclick = () => { if (confirmDel()) { state.entries = state.entries.filter(x => x !== e); save(); render(); } };
-    li.appendChild(del); log.appendChild(li);
-  });
+  fillLog($('log'), todays, 'Nenhuma garrafa registrada hoje ainda.');
 
-  // semana
   const week = $('week'); week.innerHTML = '';
   let total=0, hits=0;
   for (let i=6;i>=0;i--){
     const d = new Date(now); d.setDate(d.getDate()-i);
-    const k = dayKey(d), m = mlOn(k);
-    total += m; if (m >= goalMl) hits++;
-    const h = Math.min(100, m/goalMl*100);
-    week.insertAdjacentHTML('beforeend', `<div class="day"><b>${m? (m/1000).toLocaleString('pt-BR',{maximumFractionDigits:1}) : ''}</b>
-      <div class="bar ${m>=goalMl?'hit':''} ${m?'':'zero'}" style="height:${Math.max(2,h)}%"></div>
+    const m = totals.get(dayKey(d)) || 0;
+    total += m; if (m >= g) hits++;
+    week.insertAdjacentHTML('beforeend', `<div class="day"><b>${m ? (m/1000).toLocaleString('pt-BR',{maximumFractionDigits:1}) : ''}</b>
+      <div class="bar ${m>=g?'hit':''} ${m?'':'zero'}" style="height:${Math.max(2, Math.min(100, m/g*100))}%"></div>
       <small>${i===0?'hoje':d.toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','')}</small></div>`);
   }
   $('avg').textContent = fmtL(total/7);
   $('hits').textContent = `${hits}/7`;
-  let streak=0;
-  for (let i= (ml>=goalMl?0:1); i<365; i++){
-    const d = new Date(now); d.setDate(d.getDate()-i);
-    if (mlOn(dayKey(d)) >= goalMl) streak++; else break;
-  }
-  $('streak').textContent = streak;
+  const { cur, hitToday } = streaks(totals);
+  setFire($('streak'), cur, hitToday);
+  $('streakHint').textContent = cur === 0 ? 'Bata a meta hoje para acender o foguinho!'
+    : hitToday ? `Sequência de ${cur} dia${cur>1?'s':''} — continue amanhã!`
+    : 'Bata a meta hoje para manter a sequência 🔥';
 
   $('notifBanner').hidden = !('Notification' in window) || Notification.permission === 'granted' || !s.reminders;
+  if (!$('historyView').hidden) renderHistory();
 }
-function confirmDel(){ return confirm('Apagar este registro?'); }
+function fillLog(ul, list, emptyText){
+  ul.innerHTML = '';
+  if (!list.length){ ul.innerHTML = `<li class="empty">${emptyText}</li>`; return; }
+  list.slice().reverse().forEach(e => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span>${hm(new Date(e.t))} · ${e.ml} ml</span>`;
+    const del = document.createElement('button');
+    del.className = 'del'; del.textContent = 'Apagar';
+    del.onclick = () => { if (confirm('Apagar este registro?')) removeEntry(e); };
+    li.appendChild(del); ul.appendChild(li);
+  });
+}
 
-// ---------- ações ----------
+// ---------- registrar / apagar ----------
 let lastAdded = null;
 $('addBtn').onclick = () => {
-  const e = { t: Date.now(), ml: state.settings.bottleMl };
-  state.entries.push(e); lastAdded = e; save(); render();
-  scheduleReminder();
+  const e = { id:uid(), t:Date.now(), ml:settings.bottleMl };
+  entries.push(e); lastAdded = e;
+  const q = getQ(); q.add.push(e); setQ(q);
+  saveCache(); render(); flush(); scheduleReminder();
   if (navigator.vibrate) navigator.vibrate(30);
   toast(`+${e.ml} ml registrados`, true);
 };
+function removeEntry(e){
+  entries = entries.filter(x => x.id !== e.id);
+  const q = getQ();
+  if (q.add.some(x => x.id === e.id)) q.add = q.add.filter(x => x.id !== e.id);
+  else q.del.push(e.id);
+  setQ(q); saveCache(); render(); flush(); scheduleReminder();
+}
 function toast(msg, undo){
   const t = $('toast');
   t.innerHTML = msg + (undo ? '<button id="undoBtn">Desfazer</button>' : '');
   t.classList.add('show');
-  if (undo) $('undoBtn').onclick = () => {
-    state.entries = state.entries.filter(x => x !== lastAdded); save(); render(); scheduleReminder();
-    t.classList.remove('show');
-  };
+  if (undo) $('undoBtn').onclick = () => { if (lastAdded) removeEntry(lastAdded); lastAdded = null; t.classList.remove('show'); };
   clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('show'), 4000);
 }
 
-// ---------- notificações ----------
-let swReg = null;
-if ('serviceWorker' in navigator){
-  navigator.serviceWorker.register('sw.js').then(async r => {
-    swReg = await navigator.serviceWorker.ready;
-    await ensurePush(); syncToSW(); registerPeriodic(); scheduleReminder();
-  });
-}
-async function registerPeriodic(){
-  try{
-    if (swReg && 'periodicSync' in swReg){
-      const st = await navigator.permissions.query({name:'periodic-background-sync'});
-      if (st.state === 'granted') await swReg.periodicSync.register('lembrete-agua', {minInterval: 30*60*1000});
+// ---------- histórico completo ----------
+let monthCursor = new Date(); monthCursor.setDate(1);
+let selectedDay = null;
+$('openHistory').onclick = () => { monthCursor = new Date(); monthCursor.setDate(1); selectedDay = dayKey(new Date()); show('historyView'); renderHistory(); };
+$('closeHistory').onclick = () => { show('appView'); render(); };
+$('prevMonth').onclick = () => { monthCursor.setMonth(monthCursor.getMonth()-1); selectedDay = null; renderHistory(); };
+$('nextMonth').onclick = () => { monthCursor.setMonth(monthCursor.getMonth()+1); selectedDay = null; renderHistory(); };
+
+function renderHistory(){
+  const totals = dayTotals(), g = goalMl(), now = new Date(), todayK = dayKey(now);
+  const y = monthCursor.getFullYear(), m = monthCursor.getMonth();
+  const mn = monthCursor.toLocaleDateString('pt-BR',{month:'long'});
+  $('monthLabel').textContent = mn.charAt(0).toUpperCase() + mn.slice(1) + ' de ' + y;
+  const first = entries.length ? new Date(Math.min(...entries.map(e=>e.t))) : now;
+  $('prevMonth').disabled = y < first.getFullYear() || (y === first.getFullYear() && m <= first.getMonth());
+  $('nextMonth').disabled = y > now.getFullYear() || (y === now.getFullYear() && m >= now.getMonth());
+
+  const cal = $('cal'); cal.innerHTML = '';
+  ['D','S','T','Q','Q','S','S'].forEach(w => cal.insertAdjacentHTML('beforeend', `<div class="wd">${w}</div>`));
+  const startDow = new Date(y, m, 1).getDay(), nDays = new Date(y, m+1, 0).getDate();
+  for (let i=0;i<startDow;i++) cal.insertAdjacentHTML('beforeend','<div class="cell blank"></div>');
+  let mTotal = 0, mHits = 0, mDays = 0;
+  for (let d=1; d<=nDays; d++){
+    const date = new Date(y, m, d), k = dayKey(date), ml = totals.get(k) || 0;
+    const future = date > now && k !== todayK;
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    if (future) cell.classList.add('future');
+    else {
+      mDays++; mTotal += ml;
+      if (ml >= g){ cell.classList.add('hit'); mHits++; }
+      else if (ml > 0){
+        const f = 0.25 + 0.6 * (ml / g);
+        cell.style.background = `color-mix(in srgb, var(--water) ${Math.round(f*100)}%, var(--line))`;
+        if (f > 0.55) cell.style.color = '#fff';
+      }
+      cell.onclick = () => { selectedDay = k; renderHistory(); };
     }
-  }catch(e){}
-}
-function syncToSW(){
-  if (swReg && swReg.active) swReg.active.postMessage({type:'state', state, intervalMin: intervalMin()});
-  syncServer();
+    if (k === todayK) cell.classList.add('today');
+    if (k === selectedDay) cell.classList.add('sel');
+    cell.innerHTML = `${d}${ml && !future ? `<small>${(ml/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})}L</small>` : ''}`;
+    cal.appendChild(cell);
+  }
+  $('mTotal').textContent = fmtL(mTotal);
+  $('mAvg').textContent = mDays ? fmtL(mTotal / mDays) : '–';
+  $('mHits').textContent = mDays ? `${mHits}/${mDays}` : '–';
+
+  if (selectedDay){
+    const d = new Date(selectedDay + 'T12:00'), list = entriesOn(selectedDay);
+    const ml = list.reduce((a,e)=>a+e.ml,0);
+    $('dayTitle').textContent = d.toLocaleDateString('pt-BR',{weekday:'long', day:'numeric', month:'long'}) +
+      ` — ${fmtL(ml)}${ml >= g ? ' ✅' : ''}`;
+    fillLog($('dayLog'), list, 'Nenhum registro neste dia.');
+  } else { $('dayTitle').textContent = 'Toque num dia para ver os registros'; $('dayLog').innerHTML = ''; }
+
+  const all = entries.reduce((a,e)=>a+e.ml,0);
+  $('aTotal').textContent = fmtL(all);
+  $('aDays').textContent = totals.size;
+  const { cur, best, hitToday } = streaks(totals);
+  setFire($('aStreak'), cur, hitToday);
+  $('aBest').innerHTML = fireHTML(best); $('aBest').classList.add('alive');
 }
 
-// ---------- lembretes pelo servidor (funcionam com o app fechado) ----------
-let pushSub = null, syncTimer = null;
+// ---------- notificações ----------
+if ('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').then(async () => {
+    swReg = await navigator.serviceWorker.ready;
+    if (user) { await ensurePush(); scheduleReminder(); }
+  });
+}
 function b64ToBytes(b64){
   const s = (b64 + '='.repeat((4 - b64.length % 4) % 4)).replace(/-/g,'+').replace(/_/g,'/');
   return Uint8Array.from(atob(s), c => c.charCodeAt(0));
 }
+const sameKey = (a, b) => a && a.length === b.length && a.every((v,i) => v === b[i]);
 async function ensurePush(){
-  if (!PUSH_ON || !swReg || !('PushManager' in window) || Notification.permission !== 'granted') return null;
+  if (!user || !swReg || !('PushManager' in window) || !('Notification' in window) || Notification.permission !== 'granted') return null;
   try{
-    pushSub = await swReg.pushManager.getSubscription() ||
-      await swReg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey: b64ToBytes(VAPID_PUBLIC) });
+    const key = b64ToBytes(VAPID_PUBLIC);
+    let sub = await swReg.pushManager.getSubscription();
+    if (sub && sub.options && sub.options.applicationServerKey &&
+        !sameKey(new Uint8Array(sub.options.applicationServerKey), key)) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await swReg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:key });
+    const { error } = await sb.from('agua_inscricoes').upsert({
+      endpoint:sub.endpoint, user_id:user.id, subscription:sub.toJSON(), atualizado:new Date().toISOString() });
+    if (error) throw error;
+    pushSub = sub;
   }catch(e){ console.warn('push', e); pushSub = null; }
   return pushSub;
-}
-function syncServer(){
-  if (!PUSH_ON) return;
-  clearTimeout(syncTimer);
-  syncTimer = setTimeout(async () => {
-    const sub = pushSub || await ensurePush();
-    if (!sub) return;
-    const now = new Date(), todays = entriesOn(dayKey(now));
-    const last = todays.length ? new Date(Math.max(...todays.map(e=>e.t))).toISOString() : null;
-    try{
-      await fetch(`${SUPABASE_URL}/functions/v1/agua`, {
-        method:'POST',
-        headers:{ 'Content-Type':'application/json', 'Authorization':`Bearer ${SUPABASE_ANON}`, 'apikey':SUPABASE_ANON },
-        body: JSON.stringify({ action:'salvar', subscription: sub.toJSON(),
-          settings: { ...state.settings, intervalMin: intervalMin() },
-          tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          dia: dayKey(now), garrafas_hoje: todays.length, ultima_garrafa: last })
-      });
-    }catch(e){ console.warn('sync', e); }
-  }, 800);
 }
 async function notify(title, body){
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
@@ -365,84 +704,32 @@ async function notify(title, body){
   if (swReg) swReg.showNotification(title, opts); else new Notification(title, opts);
 }
 function reminderText(){
-  const s = state.settings, count = entriesOn(dayKey(new Date())).length;
-  const left = Math.max(0, s.goal - count);
-  return `Hora de beber água! Você está em ${count} de ${s.goal} garrafas` + (left ? ` — faltam ${left}.` : '.');
+  const count = entriesOn(dayKey(new Date())).length, left = Math.max(0, settings.goal - count);
+  return `Você está em ${count} de ${settings.goal} garrafas` + (left ? ` — falta${left>1?'m':''} ${left}.` : '.');
 }
+// Lembrete local: só usado se o aparelho não aceitar lembretes pelo servidor
 function scheduleReminder(){
   clearTimeout(reminderTimer);
-  const s = state.settings;
-  if (!s.reminders || pushSub) return; // com o servidor ativo, ele cuida dos lembretes
+  const s = settings;
+  if (!user || !s.reminders || pushSub) return;
   const now = new Date(), todays = entriesOn(dayKey(now));
   if (todays.length >= s.goal) return;
-  const last = todays.length ? Math.max(...todays.map(e=>e.t)) : null;
-  const startToday = new Date(now); startToday.setHours(...s.start.split(':').map(Number),0,0);
-  const endToday = new Date(now); endToday.setHours(...s.end.split(':').map(Number),0,0);
-  let next = new Date((last ?? startToday.getTime()) + intervalMin()*60000);
-  if (next < startToday) next = new Date(startToday.getTime() + intervalMin()*60000);
-  if (next > endToday) return;
-  const wait = Math.max(5000, next - now);
-  reminderTimer = setTimeout(() => {
-    notify('💧 Beba água', reminderText());
-    // repete no mesmo intervalo até registrar a próxima garrafa
-    scheduleRepeat();
-  }, wait);
+  const start = new Date(now); start.setHours(...s.start.split(':').map(Number),0,0);
+  const end = new Date(now); end.setHours(...s.end.split(':').map(Number),0,0);
+  const last = todays.length ? todays[todays.length-1].t : start.getTime();
+  let next = Math.max(last, start.getTime()) + intervalMin()*60000;
+  while (next < now.getTime()) next += intervalMin()*60000;
+  if (next > end.getTime()) return;
+  reminderTimer = setTimeout(() => { notify('💧 Beba água', reminderText()); scheduleReminder(); }, next - now.getTime());
 }
-function scheduleRepeat(){
-  clearTimeout(reminderTimer);
-  const s = state.settings, now = new Date();
-  const endToday = new Date(now); endToday.setHours(...s.end.split(':').map(Number),0,0);
-  const next = new Date(now.getTime() + intervalMin()*60000);
-  if (next > endToday || entriesOn(dayKey(now)).length >= s.goal) return;
-  reminderTimer = setTimeout(() => { notify('💧 Beba água', reminderText()); scheduleRepeat(); }, next - now);
-}
-
 $('enableNotif').onclick = async () => {
   const p = await Notification.requestPermission();
-  if (p === 'granted'){
-    notify('💧 Notificações ativadas', 'Vou te lembrar de beber água ao longo do dia.');
-    await ensurePush(); syncServer(); registerPeriodic(); scheduleReminder();
-  }
+  if (p === 'granted'){ notify('💧 Notificações ativadas', 'Vou te lembrar de beber água ao longo do dia.'); await ensurePush(); scheduleReminder(); }
   render();
 };
 $('testNotif').onclick = async () => {
   if (Notification.permission !== 'granted') await Notification.requestPermission();
   notify('💧 Teste', reminderText());
-};
-
-// ---------- .ics para agenda ----------
-$('exportIcs').onclick = () => {
-  const s = state.settings, iv = intervalMin();
-  const st = toMin(s.start), en = toMin(s.end);
-  const d = new Date(), y = d.getFullYear(), mo = pad(d.getMonth()+1), da = pad(d.getDate());
-  const stamp = new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
-  let ev = '';
-  for (let m = st + iv, i=0; m <= en; m += iv, i++){
-    const h = pad(Math.floor(m/60)), mi = pad(m%60);
-    ev += ['BEGIN:VEVENT', `UID:agua-${h}${mi}@hidratacao`, `DTSTAMP:${stamp}`,
-      `DTSTART:${y}${mo}${da}T${h}${mi}00`, `DTEND:${y}${mo}${da}T${h}${mi}00`,
-      'RRULE:FREQ=DAILY', 'SUMMARY:💧 Beber água', 'TRANSP:TRANSPARENT',
-      'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Hora de beber água','TRIGGER:PT0M','END:VALARM','END:VEVENT'].join('\r\n') + '\r\n';
-  }
-  const ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Hidratacao//PT-BR\r\nCALSCALE:GREGORIAN\r\n' + ev + 'END:VCALENDAR\r\n';
-  download('lembretes-agua.ics', ics, 'text/calendar');
-};
-
-// ---------- backup ----------
-function download(name, content, type){
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([content],{type}));
-  a.download = name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
-}
-$('backup').onclick = () => download(`hidratacao-backup-${dayKey(new Date())}.json`, JSON.stringify(state), 'application/json');
-$('restoreBtn').onclick = () => $('restoreFile').click();
-$('restoreFile').onchange = async ev => {
-  try{
-    const data = JSON.parse(await ev.target.files[0].text());
-    if (!Array.isArray(data.entries)) throw 0;
-    state = { settings:{...DEFAULTS, ...data.settings}, entries:data.entries };
-    save(); render(); scheduleReminder(); toast('Backup restaurado');
-  }catch(e){ alert('Arquivo de backup inválido.'); }
 };
 
 // ---------- configurações ----------
@@ -451,33 +738,49 @@ function intervalHintText(){
   $('intervalHint').textContent = `Lembrete a cada ${Math.floor(iv/60)}h${pad(iv%60)} desde a última garrafa registrada.`;
 }
 $('openSettings').onclick = () => {
-  const s = state.settings;
+  const s = settings;
   $('bottleMl').value = s.bottleMl; $('goalBottles').value = s.goal;
   $('startH').value = s.start; $('endH').value = s.end;
   $('interval').value = s.interval; $('remindersOn').checked = s.reminders;
-  intervalHintText();
-  $('settings').showModal();
+  $('accountEmail').textContent = 'Conectada como ' + (user && user.email);
+  intervalHintText(); $('settings').showModal();
 };
 ['interval','startH','endH','goalBottles'].forEach(id => $(id).addEventListener('change', () => {
-  const tmp = {...state.settings};
-  state.settings = {...tmp, interval:$('interval').value, start:$('startH').value||tmp.start,
-    end:$('endH').value||tmp.end, goal:Number($('goalBottles').value)||tmp.goal};
-  intervalHintText(); state.settings = tmp;
+  const keep = settings;
+  settings = {...keep, interval:$('interval').value, start:$('startH').value||keep.start,
+    end:$('endH').value||keep.end, goal:Number($('goalBottles').value)||keep.goal};
+  intervalHintText(); settings = keep;
 }));
-$('settingsForm').addEventListener('submit', () => {
-  const s = state.settings;
-  state.settings = { ...s,
-    bottleMl: Number($('bottleMl').value) || s.bottleMl,
-    goal: Number($('goalBottles').value) || s.goal,
-    start: $('startH').value || s.start, end: $('endH').value || s.end,
-    interval: $('interval').value, reminders: $('remindersOn').checked };
-  save(); render(); scheduleReminder();
+$('settingsForm').addEventListener('submit', async () => {
+  const s = settings;
+  settings = { ...s,
+    bottleMl:Number($('bottleMl').value) || s.bottleMl, goal:Number($('goalBottles').value) || s.goal,
+    start:$('startH').value || s.start, end:$('endH').value || s.end,
+    interval:$('interval').value, reminders:$('remindersOn').checked };
+  saveCache(); render(); scheduleReminder();
+  await saveSettingsServer();
 });
+$('exportCsv').onclick = () => {
+  const rows = [['data','hora','ml']].concat(entries.slice().sort((a,b)=>a.t-b.t)
+    .map(e => { const d = new Date(e.t); return [d.toLocaleDateString('pt-BR'), hm(d), e.ml]; }));
+  const csv = '﻿' + rows.map(r => r.join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+  a.download = `historico-agua-${dayKey(new Date())}.csv`; a.click();
+};
+$('logout').onclick = async () => {
+  if (!confirm('Sair da conta neste aparelho? Você deixará de receber os lembretes aqui.')) return;
+  await flush();
+  try{ if (pushSub) await sb.from('agua_inscricoes').delete().eq('endpoint', pushSub.endpoint); }catch(e){}
+  try{ localStorage.removeItem(cKey()); }catch(e){}
+  pushSub = null; entries = []; settings = {...DEFAULTS};
+  $('settings').close();
+  await sb.auth.signOut();
+};
 
 // ---------- ciclo ----------
-document.addEventListener('visibilitychange', () => { if (!document.hidden){ render(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && user){ render(); flush(); loadFromServer(); } });
 setInterval(render, 60000);
-render(); scheduleReminder();
 </script>
 </body>
 </html>
