@@ -2,6 +2,7 @@
   "name": "Hidratação",
   "short_name": "Água",
   "description": "Controle diário de ingestão de água",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

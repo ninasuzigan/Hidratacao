@@ -152,11 +152,14 @@
       <h1>💧 Hidratação</h1>
       <div class="date" id="today"></div>
     </div>
-    <button class="icon-btn" id="openSettings" aria-label="Configurações">⚙️</button>
+    <div style="display:flex;align-items:center;gap:4px">
+      <button class="btn" id="installBtn" hidden>📲 Instalar</button>
+      <button class="icon-btn" id="openSettings" aria-label="Configurações">⚙️</button>
+    </div>
   </header>
 
   <div class="notif-banner" id="notifBanner" hidden>
-    Ative as notificações para receber os lembretes de beber água.
+    <span id="notifText">Ative as notificações para receber os lembretes de beber água.</span>
     <br><button class="btn primary" id="enableNotif">Ativar notificações</button>
   </div>
 
@@ -265,6 +268,7 @@
     </select>
     <div class="hint" id="intervalHint"></div>
     <label><input type="checkbox" id="remindersOn" style="width:auto"> Lembretes ligados</label>
+    <div class="hint" id="notifStatus" style="font-size:.88rem;margin-top:10px"></div>
     <div class="actions">
       <button type="button" class="btn" id="testNotif">Testar notificação</button>
     </div>
@@ -290,6 +294,14 @@
   </form>
 </dialog>
 
+<dialog id="helpDlg">
+  <form class="dlg" method="dialog">
+    <h2 id="helpTitle"></h2>
+    <div id="helpBody" style="font-size:.93rem;line-height:1.45"></div>
+    <div class="actions" style="justify-content:flex-end"><button class="btn primary">Entendi</button></div>
+  </form>
+</dialog>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -306,7 +318,7 @@ const APP_URL = location.origin + location.pathname;
 let user = null;
 let settings = {...DEFAULTS};
 let entries = [];          // {id, t(ms), ml}
-let reminderTimer = null, swReg = null, pushSub = null;
+let reminderTimer = null, swReg = null, pushSub = null, pushChecked = false;
 
 // ---------- helpers ----------
 const $ = id => document.getElementById(id);
@@ -383,7 +395,8 @@ async function flush(){
     setSync('');
   }catch(e){
     console.warn('sync', e);
-    setSync('⏳ Sem conexão — os registros serão enviados quando a internet voltar.');
+    setSync(navigator.onLine ? '⚠️ Não consegui salvar na conta: ' + traduz(e) + ' — tentarei de novo.'
+      : '⏳ Sem conexão — os registros serão enviados quando a internet voltar.');
   }
   flushing = false;
 }
@@ -414,7 +427,8 @@ async function loadFromServer(){
     saveCache(); render(); setSync('');
   }catch(e){
     console.warn('load', e);
-    setSync('⏳ Sem conexão — mostrando os dados salvos neste aparelho.');
+    setSync(navigator.onLine ? '⚠️ Não consegui ler sua conta: ' + traduz(e)
+      : '⏳ Sem conexão — mostrando os dados salvos neste aparelho.');
   }
 }
 async function saveSettingsServer(){
@@ -435,8 +449,9 @@ async function importLegacy(){
   const novos = old.entries.filter(e => !have.has(e.t)).map(e => ({ id:uid(), t:e.t, ml:e.ml }));
   const q = getQ(); q.add.push(...novos); setQ(q);
   entries.push(...novos); saveCache(); render();
+  localStorage.removeItem('hidratacao-v1');   // já estão na fila; não pergunta de novo
   await flush();
-  if (!getQ().add.length){ localStorage.removeItem('hidratacao-v1'); toast('Registros antigos enviados para a conta ✔'); }
+  if (!getQ().add.length) toast('Registros antigos enviados para a conta ✔');
 }
 
 // ---------- login ----------
@@ -464,6 +479,7 @@ function traduz(e){
   if (/Password should be at least/i.test(s)) return 'A senha precisa ter pelo menos 6 caracteres.';
   if (/rate limit|security purposes/i.test(s)) return 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';
   if (/fetch|network/i.test(s)) return 'Sem conexão com a internet.';
+  if (/permission denied/i.test(s)) return 'sem permissão no banco (falta liberar as tabelas no Supabase).';
   return s;
 }
 $('authForm').onsubmit = async ev => {
@@ -511,7 +527,7 @@ async function enterApp(){
   await loadFromServer();
   await importLegacy();
   await ensurePush();
-  scheduleReminder();
+  scheduleReminder(); updateInstallBtn(); updateNotifStatus();
 }
 
 // ---------- tela principal ----------
@@ -567,7 +583,13 @@ function render(){
     : hitToday ? `Sequência de ${cur} dia${cur>1?'s':''} — continue amanhã!`
     : 'Bata a meta hoje para manter a sequência 🔥';
 
-  $('notifBanner').hidden = !('Notification' in window) || Notification.permission === 'granted' || !s.reminders;
+  const granted = 'Notification' in window && Notification.permission === 'granted';
+  $('notifBanner').hidden = !s.reminders || !pushChecked || (granted && pushSub);
+  $('notifText').textContent = ('Notification' in window && Notification.permission === 'denied')
+    ? 'As notificações estão bloqueadas neste aparelho, então os lembretes não vão chegar.'
+    : granted ? 'Este aparelho ainda não está cadastrado para receber os lembretes com o app fechado.'
+    : 'Ative as notificações para receber os lembretes de beber água.';
+  $('enableNotif').textContent = ('Notification' in window && Notification.permission === 'denied') ? 'Como liberar' : 'Ativar notificações';
   if (!$('historyView').hidden) renderHistory();
 }
 function fillLog(ul, list, emptyText){
@@ -675,34 +697,87 @@ function renderHistory(){
 if ('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(async () => {
     swReg = await navigator.serviceWorker.ready;
-    if (user) { await ensurePush(); scheduleReminder(); }
-  });
+    if (user) { await ensurePush(); scheduleReminder(); updateNotifStatus(); }
+  }).catch(e => console.warn('sw', e));
 }
 function b64ToBytes(b64){
   const s = (b64 + '='.repeat((4 - b64.length % 4) % 4)).replace(/-/g,'+').replace(/_/g,'/');
   return Uint8Array.from(atob(s), c => c.charCodeAt(0));
 }
 const sameKey = (a, b) => a && a.length === b.length && a.every((v,i) => v === b[i]);
+const UA = navigator.userAgent;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isInApp = /; wv\)|FBAN|FBAV|Instagram|Line\/|GSA\//.test(UA);
+const notifSupported = () => 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
+
+async function getReg(){
+  if (swReg) return swReg;
+  if (!('serviceWorker' in navigator)) return null;
+  swReg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 5000))]);
+  return swReg;
+}
+// Inscreve o aparelho no servidor. Devolve null se deu certo, ou o texto do problema.
 async function ensurePush(){
-  if (!user || !swReg || !('PushManager' in window) || !('Notification' in window) || Notification.permission !== 'granted') return null;
+  const r = await ensurePushInner(); pushChecked = true; render(); return r;
+}
+async function ensurePushInner(){
+  pushSub = null;
+  if (!user || !notifSupported() || Notification.permission !== 'granted') return 'sem permissão';
   try{
+    const reg = await getReg();
+    if (!reg) return 'o app não terminou de carregar (service worker). Feche e abra de novo.';
     const key = b64ToBytes(VAPID_PUBLIC);
-    let sub = await swReg.pushManager.getSubscription();
+    let sub = await reg.pushManager.getSubscription();
     if (sub && sub.options && sub.options.applicationServerKey &&
         !sameKey(new Uint8Array(sub.options.applicationServerKey), key)) { await sub.unsubscribe(); sub = null; }
-    if (!sub) sub = await swReg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:key });
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:key });
     const { error } = await sb.from('agua_inscricoes').upsert({
       endpoint:sub.endpoint, user_id:user.id, subscription:sub.toJSON(), atualizado:new Date().toISOString() });
     if (error) throw error;
     pushSub = sub;
-  }catch(e){ console.warn('push', e); pushSub = null; }
-  return pushSub;
+    return null;
+  }catch(e){ console.warn('push', e); return traduz(e); }
 }
 async function notify(title, body){
-  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  if (!('Notification' in window) || Notification.permission !== 'granted') return false;
   const opts = { body, icon:'icon-192.png', badge:'icon-192.png', tag:'agua', renotify:true, vibrate:[200,100,200] };
-  if (swReg) swReg.showNotification(title, opts); else new Notification(title, opts);
+  try{
+    const reg = await getReg();
+    if (reg){ await reg.showNotification(title, opts); return true; }
+    new Notification(title, opts); return true;
+  }catch(e){ console.warn('notify', e); return false; }
 }
+function help(title, html){ $('helpTitle').textContent = title; $('helpBody').innerHTML = html; $('helpDlg').showModal(); }
+const OPEN_IN_CHROME = `<p>Parece que o app foi aberto dentro de outro aplicativo (WhatsApp, Gmail, Instagram…). Essas janelas não deixam instalar nem receber notificações.</p>
+  <p><b>Como resolver:</b> toque nos <b>três pontinhos ⋮</b> no canto da tela e escolha <b>"Abrir no Chrome"</b>. Ou copie o endereço e cole direto no Chrome.</p>`;
+const UNBLOCK = `<p>As notificações estão <b>bloqueadas</b> para este app.</p>
+  <p><b>No Chrome:</b> toque no ícone à esquerda do endereço (🔒 ou ⚙) → <b>Permissões</b> (ou Configurações do site) → <b>Notificações</b> → <b>Permitir</b>. Depois recarregue a página.</p>
+  <p><b>Com o app instalado:</b> segure o ícone do app → <b>Informações do app</b> → <b>Notificações</b> → ative.</p>`;
+
+async function activateNotifications(){
+  if (isInApp) return help('Abra no Chrome', OPEN_IN_CHROME);
+  if (!notifSupported()) return help('Navegador sem notificações', `<p>Este navegador não aceita notificações de sites.</p><p>Abra o app no <b>Google Chrome</b>.</p>`);
+  let p = Notification.permission;
+  if (p === 'default'){
+    try{ p = await Notification.requestPermission(); }catch(e){ p = Notification.permission; }
+  }
+  if (p === 'denied') { render(); return help('Notificações bloqueadas', UNBLOCK); }
+  if (p !== 'granted') { render(); return toast('Permissão não concedida.'); }
+  const err = await ensurePush();
+  scheduleReminder(); render(); updateNotifStatus();
+  if (err) return help('Quase lá', `<p>As notificações foram permitidas, mas não consegui cadastrar este aparelho para os lembretes com o app fechado:</p><p><i>${err}</i></p><p>Enquanto isso, os lembretes funcionam com o app aberto.</p>`);
+  await notify('💧 Notificações ativadas', 'Vou te lembrar de beber água ao longo do dia, mesmo com o app fechado.');
+  toast('Notificações ativadas ✔');
+}
+async function updateNotifStatus(){
+  const el = $('notifStatus'); if (!el) return;
+  if (isInApp) el.textContent = '⚠️ Aberto dentro de outro app — abra no Chrome.';
+  else if (!notifSupported()) el.textContent = '⚠️ Este navegador não aceita notificações.';
+  else if (Notification.permission === 'denied') el.textContent = '🚫 Notificações bloqueadas neste aparelho.';
+  else if (Notification.permission !== 'granted') el.textContent = '🔕 Notificações ainda não ativadas.';
+  else el.textContent = pushSub ? '✅ Ativas — lembretes chegam mesmo com o app fechado.' : '🟡 Permitidas, mas este aparelho ainda não foi cadastrado no servidor.';
+}
+
 function reminderText(){
   const count = entriesOn(dayKey(new Date())).length, left = Math.max(0, settings.goal - count);
   return `Você está em ${count} de ${settings.goal} garrafas` + (left ? ` — falta${left>1?'m':''} ${left}.` : '.');
@@ -722,14 +797,25 @@ function scheduleReminder(){
   if (next > end.getTime()) return;
   reminderTimer = setTimeout(() => { notify('💧 Beba água', reminderText()); scheduleReminder(); }, next - now.getTime());
 }
-$('enableNotif').onclick = async () => {
-  const p = await Notification.requestPermission();
-  if (p === 'granted'){ notify('💧 Notificações ativadas', 'Vou te lembrar de beber água ao longo do dia.'); await ensurePush(); scheduleReminder(); }
-  render();
-};
+$('enableNotif').onclick = activateNotifications;
 $('testNotif').onclick = async () => {
-  if (Notification.permission !== 'granted') await Notification.requestPermission();
-  notify('💧 Teste', reminderText());
+  if (!('Notification' in window) || Notification.permission !== 'granted') return activateNotifications();
+  const ok = await notify('💧 Teste', reminderText());
+  if (!ok) help('Não consegui mostrar a notificação', '<p>Feche o app por completo e abra de novo. Se continuar, confira se as notificações do Chrome (ou do app instalado) estão ativadas nas configurações do Android.</p>');
+  else toast('Notificação enviada — veja na barra do celular');
+};
+
+// ---------- instalar o app ----------
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; updateInstallBtn(); });
+window.addEventListener('appinstalled', () => { installEvt = null; updateInstallBtn(); toast('App instalado ✔'); });
+function updateInstallBtn(){ $('installBtn').hidden = isStandalone(); }
+$('installBtn').onclick = async () => {
+  if (isInApp) return help('Abra no Chrome', OPEN_IN_CHROME);
+  if (installEvt){ installEvt.prompt(); const r = await installEvt.userChoice; if (r.outcome === 'accepted') installEvt = null; updateInstallBtn(); return; }
+  help('Instalar o app', `<p><b>No Android (Chrome):</b> toque nos <b>três pontinhos ⋮</b> no canto superior direito → <b>"Instalar app"</b> ou <b>"Adicionar à tela inicial"</b> → <b>Instalar</b>.</p>
+    <p><b>No iPhone (Safari):</b> toque em <b>Compartilhar</b> (quadrado com seta) → <b>"Adicionar à Tela de Início"</b>.</p>
+    <p>Se essas opções não aparecerem, o app provavelmente está aberto dentro de outro aplicativo: use "Abrir no Chrome".</p>`);
 };
 
 // ---------- configurações ----------
@@ -743,7 +829,7 @@ $('openSettings').onclick = () => {
   $('startH').value = s.start; $('endH').value = s.end;
   $('interval').value = s.interval; $('remindersOn').checked = s.reminders;
   $('accountEmail').textContent = 'Conectada como ' + (user && user.email);
-  intervalHintText(); $('settings').showModal();
+  intervalHintText(); updateNotifStatus(); $('settings').showModal();
 };
 ['interval','startH','endH','goalBottles'].forEach(id => $(id).addEventListener('change', () => {
   const keep = settings;

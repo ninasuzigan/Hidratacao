@@ -1,5 +1,5 @@
 // Service worker do app Hidratação: abre offline e mostra os lembretes enviados pelo servidor.
-const CACHE = 'hidratacao-v3';
+const CACHE = 'hidratacao-v4';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
