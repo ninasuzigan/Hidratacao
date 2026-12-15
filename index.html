@@ -740,7 +740,7 @@ async function ensurePushInner(){
 }
 async function notify(title, body){
   if (!('Notification' in window) || Notification.permission !== 'granted') return false;
-  const opts = { body, icon:'icon-192.png', badge:'icon-192.png', tag:'agua', renotify:true, vibrate:[200,100,200] };
+  const opts = { body, icon:'icon-192.png', badge:'badge.png', tag:'agua', renotify:true, vibrate:[200,100,200] };
   try{
     const reg = await getReg();
     if (reg){ await reg.showNotification(title, opts); return true; }

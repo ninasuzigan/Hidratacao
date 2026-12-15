@@ -1,6 +1,6 @@
 // Service worker do app Hidratação: abre offline e mostra os lembretes enviados pelo servidor.
-const CACHE = 'hidratacao-v4';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'hidratacao-v5';
+const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'badge.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
@@ -30,7 +30,7 @@ self.addEventListener('push', e => {
   let d = { title: '💧 Beba água', body: 'Hora de beber água!' };
   try { d = { ...d, ...e.data.json() }; } catch (_) {}
   e.waitUntil(self.registration.showNotification(d.title, {
-    body: d.body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'agua', renotify: true, vibrate: [200, 100, 200]
+    body: d.body, icon: 'icon-192.png', badge: 'badge.png', tag: 'agua', renotify: true, vibrate: [200, 100, 200]
   }));
 });
 
